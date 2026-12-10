@@ -1,61 +1,4 @@
 services:
-  client-gateway-epaa:
-    image: client-gateway-epaa:production
-    build:
-      context: ./client-gateway
-      dockerfile: dockerfile.prod
-      labels:
-        com.epaa.project: 'epaa-aa'
-        com.epaa.service: 'client-gateway'
-        com.epaa.env: 'production'
-    restart: unless-stopped
-    container_name: client-gateway-epaa
-    command:
-      [
-        'sh',
-        '-c',
-        'echo "Esperando 15s a que los microservicios creen los topics de Kafka..." && sleep 15 && node dist/main.js'
-      ]
-    ports:
-      - '${GATEWAY_SERVER_PORT_PRODUCTION:-3005}:${GATEWAY_SERVER_PORT_PRODUCTION:-3005}'
-    env_file:
-      - ./client-gateway/.env.production
-      - .env
-    networks:
-      - epaa-network
-    healthcheck:
-      test:
-        [
-          'CMD',
-          'curl',
-          '-f',
-          'http://localhost:${GATEWAY_SERVER_PORT_PRODUCTION:-3005}/health'
-        ]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 10s
-    deploy:
-      resources:
-        limits:
-          cpus: '0.5'
-          memory: 1536M
-        reservations:
-          cpus: '0.25'
-          memory: 256M
-    logging:
-      driver: json-file
-      options:
-        max-size: '10m'
-        max-file: '3'
-    volumes:
-      - /home/sigepaa/sigepaa/images/readings:/home/sigepaa/sigepaa/images/readings
-      - /home/sigepaa/sigepaa/images/connections:/home/sigepaa/sigepaa/images/connections
-      - /home/sigepaa/sigepaa/images/qrcodes:/home/sigepaa/sigepaa/images/qrcodes
-      - /home/sigepaa/sigepaa/images/work_orders:/home/sigepaa/sigepaa/images/work_orders
-      - /home/sigepaa/sigepaa/images/incidents:/home/sigepaa/sigepaa/images/incidents
-      - ${CONNECTION_DOCUMENTS_STORAGE_HOST_PATH:-/home/sigepaa/sigepaa/documents}:/home/sigepaa/sigepaa/documents
-
   readings-service:
     image: readings-service:production
     build:
@@ -675,6 +618,92 @@ services:
       options:
         max-size: '10m'
         max-file: '3'
+
+  client-gateway-epaa:
+    image: client-gateway-epaa:production
+    build:
+      context: ./client-gateway
+      dockerfile: dockerfile.prod
+      labels:
+        com.epaa.project: 'epaa-aa'
+        com.epaa.service: 'client-gateway'
+        com.epaa.env: 'production'
+    restart: unless-stopped
+    container_name: client-gateway-epaa
+    depends_on:
+      readings-service:
+        condition: service_started
+      epaa-database-legacy-service:
+        condition: service_started
+      connection-service:
+        condition: service_started
+      security-service:
+        condition: service_started
+      clients-service:
+        condition: service_started
+      companies-service:
+        condition: service_started
+      location-service:
+        condition: service_started
+      property-service:
+        condition: service_started
+      work-orders-service:
+        condition: service_started
+      workers-service:
+        condition: service_started
+      sigame-legacy-service:
+        condition: service_started
+      notifications-service:
+        condition: service_started
+      documents-service:
+        condition: service_started
+      network-operations-service:
+        condition: service_started
+    command:
+      [
+        'sh',
+        '-c',
+        'echo "Esperando 15s a que los microservicios creen los topics de Kafka..." && sleep 15 && node dist/main.js'
+      ]
+    ports:
+      - '${GATEWAY_SERVER_PORT_PRODUCTION:-3005}:${GATEWAY_SERVER_PORT_PRODUCTION:-3005}'
+    env_file:
+      - ./client-gateway/.env.production
+      - .env
+    networks:
+      - epaa-network
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'curl',
+          '-f',
+          'http://localhost:${GATEWAY_SERVER_PORT_PRODUCTION:-3005}/health'
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 1536M
+        reservations:
+          cpus: '0.25'
+          memory: 256M
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+    volumes:
+      - /home/sigepaa/sigepaa/images/readings:/home/sigepaa/sigepaa/images/readings
+      - /home/sigepaa/sigepaa/images/connections:/home/sigepaa/sigepaa/images/connections
+      - /home/sigepaa/sigepaa/images/qrcodes:/home/sigepaa/sigepaa/images/qrcodes
+      - /home/sigepaa/sigepaa/images/work_orders:/home/sigepaa/sigepaa/images/work_orders
+      - /home/sigepaa/sigepaa/images/incidents:/home/sigepaa/sigepaa/images/incidents
+      - ${CONNECTION_DOCUMENTS_STORAGE_HOST_PATH:-/home/sigepaa/sigepaa/documents}:/home/sigepaa/sigepaa/documents
 
 networks:
   epaa-network:

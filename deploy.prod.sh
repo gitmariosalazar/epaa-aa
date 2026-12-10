@@ -31,7 +31,10 @@ readonly PROJECT_NAME="sigepaa-services-production"
 readonly PROJECT_LABEL="com.epaa.project=epaa-aa"
 readonly ENV_LABEL="com.epaa.env=production"
 readonly DEFAULT_CACHE_RETENTION="24h"
-readonly HEALTH_WAIT_SECONDS=10
+readonly GATEWAY_SERVICE="client-gateway-epaa"
+readonly MICROSERVICES_READY_TIMEOUT=120
+readonly MICROSERVICES_POLL_INTERVAL=3
+readonly HEALTH_WAIT_SECONDS=20
 
 # Metadatos del despliegue
 START_TIME=$(date +%s)
@@ -127,7 +130,8 @@ Opciones principales:
   (sin argumentos)        Despliegue estándar en producción:
                           - Detiene stack previo de forma controlada.
                           - Prunea caché viejo de BuildKit (> 24h) evitando acumulación de GB.
-                          - Recompila y arranca contenedores en segundo plano.
+                          - Compila todas las imágenes, arranca primero todos los microservicios,
+                            espera a que estén listos y levanta client-gateway-epaa al último.
                           - Verifica salud y estado final.
 
   -c, --clean-all         Limpieza profunda total (Full Nuclear Rebuild):
@@ -297,9 +301,141 @@ purge_build_cache() {
 }
 
 # -----------------------------------------------------------------------------
+# Utilidades de Descubrimiento y Espera de Microservicios
+# -----------------------------------------------------------------------------
+get_compose_services() {
+  docker compose -f "$COMPOSE_FILE" -p "$PROJECT_NAME" config --services
+}
+
+resolve_target_service() {
+  if [[ -z "$TARGET_SERVICE" ]]; then
+    return 0
+  fi
+
+  local available_services=()
+  local svc
+  while IFS= read -r svc; do
+    if [[ -z "$svc" ]]; then
+      continue
+    fi
+    available_services+=("$svc")
+  done < <(get_compose_services)
+
+  for svc in "${available_services[@]}"; do
+    if [[ "$svc" == "$TARGET_SERVICE" ]]; then
+      return 0
+    fi
+  done
+
+  # Resolver nombres cortos habituales (ej: documents -> documents-service, client-gateway -> client-gateway-epaa)
+  if [[ "$TARGET_SERVICE" == "client-gateway" ]]; then
+    for svc in "${available_services[@]}"; do
+      if [[ "$svc" == "$GATEWAY_SERVICE" ]]; then
+        log_info "Servicio '${TARGET_SERVICE}' resuelto a '${GATEWAY_SERVICE}'."
+        TARGET_SERVICE="$GATEWAY_SERVICE"
+        return 0
+      fi
+    done
+  fi
+
+  local candidate="${TARGET_SERVICE}-service"
+  for svc in "${available_services[@]}"; do
+    if [[ "$svc" == "$candidate" ]]; then
+      log_info "Servicio '${TARGET_SERVICE}' resuelto a '${candidate}'."
+      TARGET_SERVICE="$candidate"
+      return 0
+    fi
+  done
+
+  log_error "El servicio '${TARGET_SERVICE}' no existe en ${COMPOSE_FILE}."
+  log_info "Servicios disponibles: ${available_services[*]}"
+  exit 1
+}
+
+wait_for_microservices() {
+  local services=("$@")
+  local total=${#services[@]}
+  if (( total == 0 )); then
+    return 0
+  fi
+
+  local elapsed=0
+  local last_reported_ready=-1
+  local last_report_time=0
+
+  log_info "Esperando a que los ${total} microservicios estén saludables (timeout máx: ${MICROSERVICES_READY_TIMEOUT}s)..."
+
+  while (( elapsed <= MICROSERVICES_READY_TIMEOUT )); do
+    local ready_count=0
+    local pending=()
+    local svc cid status_info state health
+
+    for svc in "${services[@]}"; do
+      cid=$(docker compose -f "$COMPOSE_FILE" -p "$PROJECT_NAME" ps -q "$svc" 2>/dev/null || true)
+      if [[ -z "$cid" ]]; then
+        pending+=("${svc}(no-creado)")
+        continue
+      fi
+
+      status_info=$(docker inspect --format '{{.State.Status}}|{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$cid" 2>/dev/null || echo "missing|none")
+      state="${status_info%%|*}"
+      health="${status_info#*|}"
+
+      if [[ "$state" == "running" ]] && [[ "$health" == "healthy" || "$health" == "none" ]]; then
+        ready_count=$((ready_count + 1))
+      else
+        pending+=("${svc}(${state}/${health})")
+      fi
+    done
+
+    if (( ready_count == total )); then
+      log_success "Todos los microservicios (${ready_count}/${total}) están activos y saludables (${elapsed}s)."
+      return 0
+    fi
+
+    if (( ready_count != last_reported_ready || elapsed - last_report_time >= 15 )); then
+      log_info "Progreso de microservicios: ${ready_count}/${total} listos (${elapsed}s/${MICROSERVICES_READY_TIMEOUT}s)..."
+      last_reported_ready=$ready_count
+      last_report_time=$elapsed
+    fi
+
+    if (( elapsed >= MICROSERVICES_READY_TIMEOUT )); then
+      log_warn "Se alcanzó el tiempo máximo (${MICROSERVICES_READY_TIMEOUT}s). Microservicios listos: ${ready_count}/${total}."
+      log_warn "Pendientes o no saludables: ${pending[*]}"
+      log_warn "Se continuará con el arranque de ${GATEWAY_SERVICE} para no bloquear los servicios ya operativos."
+      return 0
+    fi
+
+    sleep "${MICROSERVICES_POLL_INTERVAL}"
+    elapsed=$((elapsed + MICROSERVICES_POLL_INTERVAL))
+  done
+}
+
+# -----------------------------------------------------------------------------
 # Paso 1: Detención de Stack y Resolución de Conflictos
 # -----------------------------------------------------------------------------
 stop_and_cleanup_conflicts() {
+  if [[ -n "$TARGET_SERVICE" ]] && [[ "$FLAG_CLEAN_ALL" == false ]]; then
+    log_step "1/5" "Deteniendo servicio específico (${TARGET_SERVICE}) sin afectar el resto del stack..."
+    docker compose -f "$COMPOSE_FILE" -p "$PROJECT_NAME" stop --timeout 20 "$TARGET_SERVICE" || true
+    docker compose -f "$COMPOSE_FILE" -p "$PROJECT_NAME" rm -f "$TARGET_SERVICE" || true
+
+    local target_cname
+    target_cname=$(docker compose -f "$COMPOSE_FILE" -p "$PROJECT_NAME" config 2>/dev/null \
+      | awk -v svc="  ${TARGET_SERVICE}:" '
+          $0 == svc { found=1; next }
+          found && /^  [^ ]/ { exit }
+          found && /^    container_name:/ { gsub(/^["'\'']|["'\'']$/, "", $2); print $2; exit }
+        ' || true)
+    if [[ -n "$target_cname" ]] && docker ps -a --format '{{.Names}}' | grep -qx "$target_cname"; then
+      log_warn "Removiendo contenedor conflictivo existente: ${target_cname}"
+      docker rm -f "$target_cname" >/dev/null 2>&1 || true
+    fi
+
+    log_success "Servicio ${TARGET_SERVICE} detenido y limpio."
+    return 0
+  fi
+
   log_step "1/5" "Deteniendo stack actual y resolviendo contenedores huérfanos..."
 
   # Detener stack orquestado
@@ -388,11 +524,78 @@ build_and_deploy() {
 
   if [[ -n "$TARGET_SERVICE" ]]; then
     # Despliegue de un solo servicio
-    docker compose -f "$COMPOSE_FILE" -p "$PROJECT_NAME" build "${build_opts[@]}" "$TARGET_SERVICE"
-    docker compose -f "$COMPOSE_FILE" -p "$PROJECT_NAME" up -d --remove-orphans "$TARGET_SERVICE"
+    if (( ${#build_opts[@]} > 0 )); then
+      docker compose -f "$COMPOSE_FILE" -p "$PROJECT_NAME" build "${build_opts[@]}" "$TARGET_SERVICE"
+    else
+      docker compose -f "$COMPOSE_FILE" -p "$PROJECT_NAME" build "$TARGET_SERVICE"
+    fi
+
+    if [[ "$TARGET_SERVICE" == "$GATEWAY_SERVICE" ]]; then
+      # Garantizar que los microservicios estén iniciados antes de arrancar el gateway
+      local stopped_microservices=()
+      local svc cid state
+      while IFS= read -r svc; do
+        if [[ -z "$svc" || "$svc" == "$GATEWAY_SERVICE" ]]; then
+          continue
+        fi
+        cid=$(docker compose -f "$COMPOSE_FILE" -p "$PROJECT_NAME" ps -q "$svc" 2>/dev/null || true)
+        state=""
+        if [[ -n "$cid" ]]; then
+          state=$(docker inspect --format '{{.State.Status}}' "$cid" 2>/dev/null || true)
+        fi
+        if [[ "$state" != "running" ]]; then
+          stopped_microservices+=("$svc")
+        fi
+      done < <(get_compose_services)
+
+      if (( ${#stopped_microservices[@]} > 0 )); then
+        log_info "Iniciando primero ${#stopped_microservices[@]} microservicio(s) detenidos antes de ${GATEWAY_SERVICE}..."
+        docker compose -f "$COMPOSE_FILE" -p "$PROJECT_NAME" up -d --remove-orphans "${stopped_microservices[@]}"
+        wait_for_microservices "${stopped_microservices[@]}"
+      fi
+
+      log_info "Iniciando ${GATEWAY_SERVICE} al último..."
+      docker compose -f "$COMPOSE_FILE" -p "$PROJECT_NAME" up -d --no-build --no-deps --remove-orphans "$GATEWAY_SERVICE"
+    else
+      docker compose -f "$COMPOSE_FILE" -p "$PROJECT_NAME" up -d --no-build --no-deps --remove-orphans "$TARGET_SERVICE"
+    fi
   else
-    # Despliegue de todo el stack
-    docker compose -f "$COMPOSE_FILE" -p "$PROJECT_NAME" up -d --build --remove-orphans "${build_opts[@]}"
+    # Despliegue ordenado de todo el stack:
+    #   Fase 1: Compilar todas las imágenes
+    #   Fase 2: Iniciar primero todos los microservicios y esperar a que estén listos
+    #   Fase 3: Iniciar client-gateway-epaa al último
+    local microservices=()
+    local has_gateway=false
+    local svc
+    while IFS= read -r svc; do
+      if [[ -z "$svc" ]]; then
+        continue
+      fi
+      if [[ "$svc" == "$GATEWAY_SERVICE" ]]; then
+        has_gateway=true
+      else
+        microservices+=("$svc")
+      fi
+    done < <(get_compose_services)
+
+    log_info "Fase 1/3: Compilando imágenes de todos los servicios..."
+    if (( ${#build_opts[@]} > 0 )); then
+      docker compose -f "$COMPOSE_FILE" -p "$PROJECT_NAME" build "${build_opts[@]}"
+    else
+      docker compose -f "$COMPOSE_FILE" -p "$PROJECT_NAME" build
+    fi
+
+    if (( ${#microservices[@]} > 0 )); then
+      log_info "Fase 2/3: Iniciando primero los ${#microservices[@]} microservicios..."
+      docker compose -f "$COMPOSE_FILE" -p "$PROJECT_NAME" up -d --no-build --remove-orphans "${microservices[@]}"
+      wait_for_microservices "${microservices[@]}"
+    fi
+
+    if [[ "$has_gateway" == true ]]; then
+      log_info "Fase 3/3: Iniciando ${GATEWAY_SERVICE} al último..."
+      docker compose -f "$COMPOSE_FILE" -p "$PROJECT_NAME" up -d --no-build --no-deps "$GATEWAY_SERVICE"
+      log_success "${GATEWAY_SERVICE} iniciado al final del arranque."
+    fi
   fi
 
   log_success "Contenedores iniciados en modo demonio (-d)."
@@ -493,6 +696,7 @@ main() {
 
   # Flujo de Despliegue Completo
   check_prerequisites
+  resolve_target_service
   stop_and_cleanup_conflicts
   cleanup_images_and_cache
   cleanup_volumes
