@@ -66,6 +66,8 @@ TOPICS=(
   "workers_topic.reply:6:1"
   "sigame_legacy_topic:6:1"
   "sigame_legacy_topic.reply:6:1"
+  "billing_topic:6:1"
+  "billing_topic.reply:6:1"
 
   # ── Topics internos de Kafka (necesarios para KRaft/transacciones) ─────────
   "__consumer_offsets:50:1"

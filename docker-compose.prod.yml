@@ -619,6 +619,50 @@ services:
         max-size: '10m'
         max-file: '3'
 
+  billing-service:
+    image: billing-service:production
+    build:
+      context: ./billing
+      dockerfile: dockerfile.prod
+      labels:
+        com.epaa.project: 'epaa-aa'
+        com.epaa.service: 'billing'
+        com.epaa.env: 'production'
+    restart: unless-stopped
+    container_name: billing-service
+    ports:
+      - '${BILLING_SERVER_PORT_PRODUCTION:-3021}:${BILLING_SERVER_PORT_PRODUCTION:-3021}'
+    env_file:
+      - ./billing/.env.production
+      - .env
+    networks:
+      - epaa-network
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'curl',
+          '-f',
+          'http://localhost:${BILLING_SERVER_PORT_PRODUCTION:-3021}/health'
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 1536M
+        reservations:
+          cpus: '0.25'
+          memory: 256M
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+
   client-gateway-epaa:
     image: client-gateway-epaa:production
     build:
@@ -658,6 +702,8 @@ services:
       documents-service:
         condition: service_started
       network-operations-service:
+        condition: service_started
+      billing-service:
         condition: service_started
     command:
       [

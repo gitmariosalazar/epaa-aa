@@ -38,6 +38,7 @@ TOPICS=(
   "inventory_topic"
   "work_orders_topic"
   "workers_topic"
+  "billing_topic"
 )
 
 create_topic() {
