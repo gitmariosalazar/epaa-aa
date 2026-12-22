@@ -51,3 +51,7 @@
 	path = network-operations
 	url = https://github.com/gitmariosalazar/network-operations.git
 	branch = develop
+[submodule "billing"]
+	path = billing
+	url = https://github.com/gitmariosalazar/billing.git
+	branch = develop
