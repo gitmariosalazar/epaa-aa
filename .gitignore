@@ -6,6 +6,19 @@ docker/sqlserver/.env*
 docker/sqlserver/.env*
 docker/kafka/.env*
 
+fix_queries.py
+
+optimize_readings_indexes.sql
+sigepaa_production_schema_only.sql
+trash_rate.md
+
+add-retry.js
+sqldb.sql
+scratch/
+epaa-database-legacy/scratch/
+nginx.conf
+prompts.md
+
 ### Node ###
 # Logs
 logs
@@ -87,6 +100,8 @@ web_modules/
 .env.test.local
 .env.production.local
 .env.local
+.env.production
+.env.development
 
 # parcel-bundler cache (https://parceljs.org/)
 .cache
@@ -140,6 +155,7 @@ dist
 ### Node Patch ###
 # Serverless Webpack directories
 .webpack/
+cleanup.sh
 
 # Optional stylelint cache
 

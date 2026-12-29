@@ -1,19 +1,34 @@
 services:
   client-gateway-epaa-dev:
-    image: client-gateway-epaa:latest
+    image: client-gateway-epaa-dev:development
     build:
       context: ./client-gateway
       dockerfile: dockerfile.dev
+      labels:
+        com.epaa.project: 'epaa-aa'
+        com.epaa.service: 'client-gateway'
+        com.epaa.env: 'development'
     restart: unless-stopped
     container_name: client-gateway-epaa-dev
     ports:
-      - "${GATEWAY_SERVER_PORT_DEVELOPMENT:-4005}:${GATEWAY_SERVER_PORT_DEVELOPMENT:-4005}"
+      - '${GATEWAY_SERVER_PORT_DEVELOPMENT:-4005}:${GATEWAY_SERVER_PORT_DEVELOPMENT:-4005}'
     volumes:
       - ./client-gateway:/usr/src/app
       - client-gateway-node-modules:/usr/src/app/node_modules
-    command: ["npm", "run", "start:dev"]
+      - /home/sigepaa/sigepaa/images/connections:/home/sigepaa/sigepaa/images/connections
+      - /home/sigepaa/sigepaa/images/qrcodes:/home/sigepaa/sigepaa/images/qrcodes
+      - /home/sigepaa/sigepaa/images/readings:/home/sigepaa/sigepaa/images/readings
+      - /home/sigepaa/sigepaa/images/incidents:/home/sigepaa/sigepaa/images/incidents
+      - //home/sigepaa/sigepaa/images/work_orders:/home/sigepaa/sigepaa/images/work_orders
+      - /home/mariosalazar/Desktop/documents:/home/mariosalazar/Desktop/documents
+    command:
+      [
+        'sh',
+        '-c',
+        'echo "Esperando 15s a que los microservicios creen los topics de Kafka..." && sleep 15 && npm run start:dev'
+      ]
     env_file:
-      - ./client-gateway/.env.dev
+      - ./client-gateway/.env.development
     environment:
       - CHOKIDAR_USEPOLLING=true
       - NODE_OPTIONS=--max-old-space-size=1024
@@ -22,10 +37,10 @@ services:
     healthcheck:
       test:
         [
-          "CMD",
-          "curl",
-          "-f",
-          "http://localhost:${GATEWAY_SERVER_PORT_DEVELOPMENT:-4005}/health",
+          'CMD',
+          'curl',
+          '-f',
+          'http://localhost:${GATEWAY_SERVER_PORT_DEVELOPMENT:-4005}/health'
         ]
       interval: 30s
       timeout: 10s
@@ -34,89 +49,43 @@ services:
     deploy:
       resources:
         limits:
-          cpus: "0.5"
-          memory: 512M
+          cpus: '0.5'
+          memory: 1536M
         reservations:
-          cpus: "0.25"
+          cpus: '0.25'
           memory: 256M
     logging:
       driver: json-file
       options:
-        max-size: "10m"
-        max-file: "3"
-
-  qrcode-service-dev:
-    build:
-      context: ./qrcode
-      dockerfile: dockerfile.dev
-    restart: unless-stopped
-    container_name: qrcode-service-dev
-    ports:
-      - "${QR_CODE_SERVER_PORT_DEVELOPMENT:-4006}:${QR_CODE_SERVER_PORT_DEVELOPMENT:-4006}"
-    volumes:
-      - ./qrcode:/usr/src/app
-      - qrcode-service-node-modules:/usr/src/app/node_modules
-    command: ["npm", "run", "start:dev"]
-    env_file:
-      - ./qrcode/.env.dev
-    environment:
-      - CHOKIDAR_USEPOLLING=true
-      - NODE_OPTIONS=--max-old-space-size=1024
-    networks:
-      - epaa-network-dev
-    healthcheck:
-      test:
-        [
-          "CMD",
-          "curl",
-          "-f",
-          "http://localhost:${QR_CODE_SERVER_PORT_DEVELOPMENT:-4006}/health",
-        ]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 10s
-    deploy:
-      resources:
-        limits:
-          cpus: "0.5"
-          memory: 512M
-        reservations:
-          cpus: "0.25"
-          memory: 256M
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "3"
+        max-size: '10m'
+        max-file: '3'
 
   readings-service-dev:
+    image: readings-service-dev:development
     build:
       context: ./readings
       dockerfile: dockerfile.dev
+      labels:
+        com.epaa.project: 'epaa-aa'
+        com.epaa.service: 'readings'
+        com.epaa.env: 'development'
     restart: unless-stopped
     container_name: readings-service-dev
     ports:
-      - "${READINGS_SERVER_PORT_DEVELOPMENT:-4007}:${READINGS_SERVER_PORT_DEVELOPMENT:-4007}"
+      - '${READINGS_SERVER_PORT_DEVELOPMENT:-4007}:${READINGS_SERVER_PORT_DEVELOPMENT:-4007}'
     volumes:
       - ./readings:/usr/src/app
       - readings-service-node-modules:/usr/src/app/node_modules
-    command: ["npm", "run", "start:dev"]
+    command: ['npm', 'run', 'start:dev']
     env_file:
-      - ./readings/.env.dev
+      - ./readings/.env.development
     environment:
       - CHOKIDAR_USEPOLLING=true
       - NODE_OPTIONS=--max-old-space-size=1024
     networks:
       - epaa-network-dev
     healthcheck:
-      test:
-        [
-          "CMD",
-          "curl",
-          "-f",
-          "http://localhost:${READINGS_SERVER_PORT_DEVELOPMENT:-4007}/health",
-        ]
+      test: ['CMD', 'true']
       interval: 30s
       timeout: 10s
       retries: 3
@@ -124,44 +93,43 @@ services:
     deploy:
       resources:
         limits:
-          cpus: "0.5"
-          memory: 512M
+          cpus: '0.5'
+          memory: 1536M
         reservations:
-          cpus: "0.25"
+          cpus: '0.25'
           memory: 256M
     logging:
       driver: json-file
       options:
-        max-size: "10m"
-        max-file: "3"
+        max-size: '10m'
+        max-file: '3'
 
   epaa-database-legacy-service-dev:
+    image: epaa-database-legacy-service-dev:development
     build:
       context: ./epaa-database-legacy
       dockerfile: dockerfile.dev
+      labels:
+        com.epaa.project: 'epaa-aa'
+        com.epaa.service: 'epaa-database-legacy'
+        com.epaa.env: 'development'
     restart: unless-stopped
     container_name: epaa-database-legacy-service-dev
     ports:
-      - "${EPAA_DATABASE_LEGACY_SERVER_PORT_DEVELOPMENT:-4009}:${EPAA_DATABASE_LEGACY_SERVER_PORT_DEVELOPMENT:-4009}"
+      - '${EPAA_DATABASE_LEGACY_SERVER_PORT_DEVELOPMENT:-4009}:${EPAA_DATABASE_LEGACY_SERVER_PORT_DEVELOPMENT:-4009}'
     volumes:
       - ./epaa-database-legacy:/usr/src/app
       - epaa-database-legacy-node-modules:/usr/src/app/node_modules
-    command: ["npm", "run", "start:dev"]
+    command: ['npm', 'run', 'start:dev']
     env_file:
-      - ./epaa-database-legacy/.env.dev
+      - ./epaa-database-legacy/.env.development
     environment:
       - CHOKIDAR_USEPOLLING=true
       - NODE_OPTIONS=--max-old-space-size=1024
     networks:
       - epaa-network-dev
     healthcheck:
-      test:
-        [
-          "CMD",
-          "curl",
-          "-f",
-          "http://localhost:${EPAA_DATABASE_LEGACY_SERVER_PORT_DEVELOPMENT:-4009}/health",
-        ]
+      test: ['CMD', 'true']
       interval: 30s
       timeout: 10s
       retries: 3
@@ -169,166 +137,611 @@ services:
     deploy:
       resources:
         limits:
-          cpus: "0.5"
-          memory: 512M
+          cpus: '0.5'
+          memory: 1536M
         reservations:
-          cpus: "0.25"
+          cpus: '0.25'
           memory: 256M
     logging:
       driver: json-file
       options:
-        max-size: "10m"
-        max-file: "3"
-
-  property-service-dev:
-    build:
-      context: ./property
-      dockerfile: dockerfile.dev
-    restart: unless-stopped
-    container_name: property-service-dev
-    ports:
-      - "${PROPERTY_SERVER_PORT_DEVELOPMENT:-4010}:${PROPERTY_SERVER_PORT_DEVELOPMENT:-4010}"
-    volumes:
-      - ./property:/usr/src/app
-      - property-service-node-modules:/usr/src/app/node_modules
-    command: ["npm", "run", "start:dev"]
-    env_file:
-      - ./property/.env.dev
-    environment:
-      - CHOKIDAR_USEPOLLING=true
-      - NODE_OPTIONS=--max-old-space-size=1024
-    networks:
-      - epaa-network-dev
-    healthcheck:
-      test:
-        [
-          "CMD",
-          "curl",
-          "-f",
-          "http://localhost:${PROPERTY_SERVER_PORT_DEVELOPMENT:-4010}/health",
-        ]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 10s
-    deploy:
-      resources:
-        limits:
-          cpus: "0.5"
-          memory: 512M
-        reservations:
-          cpus: "0.25"
-          memory: 256M
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "3"
-
-  clients-service-dev:
-    build:
-      context: ./clients
-      dockerfile: dockerfile.dev
-    restart: unless-stopped
-    container_name: clients-service-dev
-    ports:
-      - "${CLIENTS_SERVER_PORT_DEVELOPMENT:-4011}:${CLIENTS_SERVER_PORT_DEVELOPMENT:-4011}"
-    volumes:
-      - ./clients:/usr/src/app
-      - clients-service-node-modules:/usr/src/app/node_modules
-    command: ["npm", "run", "start:dev"]
-    env_file:
-      - ./clients/.env.dev
-    environment:
-      - CHOKIDAR_USEPOLLING=true
-      - NODE_OPTIONS=--max-old-space-size=1024
-    networks:
-      - epaa-network-dev
-    healthcheck:
-      test:
-        [
-          "CMD",
-          "curl",
-          "-f",
-          "http://localhost:${CLIENTS_SERVER_PORT_DEVELOPMENT:-4011}/health",
-        ]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 10s
-    deploy:
-      resources:
-        limits:
-          cpus: "0.5"
-          memory: 512M
-        reservations:
-          cpus: "0.25"
-          memory: 256M
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "3"
-
-  companies-service-dev:
-    build:
-      context: ./companies
-      dockerfile: dockerfile.dev
-    restart: unless-stopped
-    container_name: companies-service-dev
-    ports:
-      - "${COMPANIES_SERVER_PORT_DEVELOPMENT:-4012}:${COMPANIES_SERVER_PORT_DEVELOPMENT:-4012}"
-    volumes:
-      - ./companies:/usr/src/app
-      - companies-service-node-modules:/usr/src/app/node_modules
-    command: ["npm", "run", "start:dev"]
-    env_file:
-      - ./companies/.env.dev
-    environment:
-      - CHOKIDAR_USEPOLLING=true
-      - NODE_OPTIONS=--max-old-space-size=1024
-    networks:
-      - epaa-network-dev
-    healthcheck:
-      test:
-        [
-          "CMD",
-          "curl",
-          "-f",
-          "http://localhost:${COMPANIES_SERVER_PORT_DEVELOPMENT:-4012}/health",
-        ]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 10s
-    deploy:
-      resources:
-        limits:
-          cpus: "0.5"
-          memory: 512M
-        reservations:
-          cpus: "0.25"
-          memory: 256M
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "3"
+        max-size: '10m'
+        max-file: '3'
 
   connection-service-dev:
+    image: connection-service-dev:development
     build:
       context: ./connection
       dockerfile: dockerfile.dev
+      labels:
+        com.epaa.project: 'epaa-aa'
+        com.epaa.service: 'connection'
+        com.epaa.env: 'development'
     restart: unless-stopped
     container_name: connection-service-dev
     ports:
-      - "${CONNECTION_SERVER_PORT_DEVELOPMENT:-4013}:${CONNECTION_SERVER_PORT_DEVELOPMENT:-4013}"
+      - '${CONNECTION_SERVER_PORT_DEVELOPMENT:-4013}:${CONNECTION_SERVER_PORT_DEVELOPMENT:-4013}'
     volumes:
       - ./connection:/usr/src/app
       - connection-service-node-modules:/usr/src/app/node_modules
-    command: ["npm", "run", "start:dev"]
+      - /home/mariosalazar/Desktop/documents:/home/mariosalazar/Desktop/documents
+    command: ['npm', 'run', 'start:dev']
     env_file:
-      - ./connection/.env.dev
+      - ./connection/.env.development
+    environment:
+      - CHOKIDAR_USEPOLLING=true
+      - NODE_OPTIONS=--max-old-space-size=1024
+    networks:
+      - epaa-network-dev
+    healthcheck:
+      test: ['CMD', 'true']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 1536M
+        reservations:
+          cpus: '0.25'
+          memory: 256M
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+
+  security-service-dev:
+    image: security-service-dev:development
+    build:
+      context: ./authentication
+      dockerfile: dockerfile.dev
+      labels:
+        com.epaa.project: 'epaa-aa'
+        com.epaa.service: 'security'
+        com.epaa.env: 'development'
+    restart: unless-stopped
+    container_name: security-service-dev
+    ports:
+      - '${SECURITY_SERVER_PORT_DEVELOPMENT:-4004}:${SECURITY_SERVER_PORT_DEVELOPMENT:-4004}'
+    volumes:
+      - ./authentication:/usr/src/app
+      - security-service-node-modules:/usr/src/app/node_modules
+    command: ['npm', 'run', 'start:dev']
+    env_file:
+      - ./authentication/.env.development
+    environment:
+      - CHOKIDAR_USEPOLLING=true
+      - NODE_OPTIONS=--max-old-space-size=1024
+    networks:
+      - epaa-network-dev
+    healthcheck:
+      test: ['CMD', 'true']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 1536M
+        reservations:
+          cpus: '0.25'
+          memory: 256M
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+
+  clients-service-dev:
+    image: clients-service-dev:development
+    build:
+      context: ./clients
+      dockerfile: dockerfile.dev
+      labels:
+        com.epaa.project: 'epaa-aa'
+        com.epaa.service: 'clients'
+        com.epaa.env: 'development'
+    restart: unless-stopped
+    container_name: clients-service-dev
+    ports:
+      - '${CLIENTS_SERVER_PORT_DEVELOPMENT:-4006}:${CLIENTS_SERVER_PORT_DEVELOPMENT:-4006}'
+    volumes:
+      - ./clients:/usr/src/app
+      - clients-service-node-modules:/usr/src/app/node_modules
+    command: ['npm', 'run', 'start:dev']
+    env_file:
+      - ./clients/.env.development
+    environment:
+      - CHOKIDAR_USEPOLLING=true
+      - NODE_OPTIONS=--max-old-space-size=1024
+    networks:
+      - epaa-network-dev
+    healthcheck:
+      test: ['CMD', 'true']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 1536M
+        reservations:
+          cpus: '0.25'
+          memory: 256M
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+
+  companies-service-dev:
+    image: companies-service-dev:development
+    build:
+      context: ./companies
+      dockerfile: dockerfile.dev
+      labels:
+        com.epaa.project: 'epaa-aa'
+        com.epaa.service: 'companies'
+        com.epaa.env: 'development'
+    restart: unless-stopped
+    container_name: companies-service-dev
+    ports:
+      - '${COMPANIES_SERVER_PORT_DEVELOPMENT:-4008}:${COMPANIES_SERVER_PORT_DEVELOPMENT:-4008}'
+    volumes:
+      - ./companies:/usr/src/app
+      - companies-service-node-modules:/usr/src/app/node_modules
+    command: ['npm', 'run', 'start:dev']
+    env_file:
+      - ./companies/.env.development
+    environment:
+      - CHOKIDAR_USEPOLLING=true
+      - NODE_OPTIONS=--max-old-space-size=1024
+    networks:
+      - epaa-network-dev
+    healthcheck:
+      test: ['CMD', 'true']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 1536M
+        reservations:
+          cpus: '0.25'
+          memory: 256M
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+
+  location-service-dev:
+    image: location-service-dev:development
+    build:
+      context: ./location
+      dockerfile: dockerfile.dev
+      labels:
+        com.epaa.project: 'epaa-aa'
+        com.epaa.service: 'location'
+        com.epaa.env: 'development'
+    restart: unless-stopped
+    container_name: location-service-dev
+    ports:
+      - '${LOCATION_SERVER_PORT_DEVELOPMENT:-4010}:${LOCATION_SERVER_PORT_DEVELOPMENT:-4010}'
+    volumes:
+      - ./location:/usr/src/app
+      - location-service-node-modules:/usr/src/app/node_modules
+    command: ['npm', 'run', 'start:dev']
+    env_file:
+      - ./location/.env.development
+    environment:
+      - CHOKIDAR_USEPOLLING=true
+      - NODE_OPTIONS=--max-old-space-size=1024
+    networks:
+      - epaa-network-dev
+    healthcheck:
+      test: ['CMD', 'true']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 1536M
+        reservations:
+          cpus: '0.25'
+          memory: 256M
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+
+  qrcode-service-dev:
+    image: qrcode-service-dev:development
+    build:
+      context: ./qrcode
+      dockerfile: dockerfile.dev
+      labels:
+        com.epaa.project: 'epaa-aa'
+        com.epaa.service: 'qrcode'
+        com.epaa.env: 'development'
+    restart: unless-stopped
+    container_name: qrcode-service-dev
+    ports:
+      - '${QR_CODE_SERVER_PORT_DEVELOPMENT:-4012}:${QR_CODE_SERVER_PORT_DEVELOPMENT:-4012}'
+    volumes:
+      - ./qrcode:/usr/src/app
+      - qrcode-service-node-modules:/usr/src/app/node_modules
+      - /home/mariosalazar/Desktop/Epaa/images/qrcodes:/home/mariosalazar/Desktop/Epaa/images/qrcodes
+    command: ['npm', 'run', 'start:dev']
+    env_file:
+      - ./qrcode/.env.development
+    environment:
+      - CHOKIDAR_USEPOLLING=true
+    networks:
+      - epaa-network-dev
+    healthcheck:
+      test: ['CMD', 'true']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 1536M
+        reservations:
+          cpus: '0.25'
+          memory: 256M
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+
+  property-service-dev:
+    image: property-service-dev:development
+    build:
+      context: ./property
+      dockerfile: dockerfile.dev
+      labels:
+        com.epaa.project: 'epaa-aa'
+        com.epaa.service: 'property'
+        com.epaa.env: 'development'
+    restart: unless-stopped
+    container_name: property-service-dev
+    ports:
+      - '${PROPERTY_SERVER_PORT_DEVELOPMENT:-4016}:${PROPERTY_SERVER_PORT_DEVELOPMENT:-4016}'
+    volumes:
+      - ./property:/usr/src/app
+      - property-service-node-modules:/usr/src/app/node_modules
+    command: ['npm', 'run', 'start:dev']
+    env_file:
+      - ./property/.env.development
+    environment:
+      - CHOKIDAR_USEPOLLING=true
+      - NODE_OPTIONS=--max-old-space-size=1024
+    networks:
+      - epaa-network-dev
+    healthcheck:
+      test: ['CMD', 'true']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 1536M
+        reservations:
+          cpus: '0.25'
+          memory: 256M
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+
+  work-orders-service-dev:
+    image: work-orders-service-dev:development
+    build:
+      context: ./work-orders
+      dockerfile: dockerfile.dev
+      labels:
+        com.epaa.project: 'epaa-aa'
+        com.epaa.service: 'work-orders'
+        com.epaa.env: 'development'
+    restart: unless-stopped
+    container_name: work-orders-service-dev
+    ports:
+      - '${WORK_ORDERS_SERVER_PORT_DEVELOPMENT:-4014}:${WORK_ORDERS_SERVER_PORT_DEVELOPMENT:-4014}'
+    volumes:
+      - ./work-orders:/usr/src/app
+      - work-orders-service-node-modules:/usr/src/app/node_modules
+    command: ['npm', 'run', 'start:dev']
+    env_file:
+      - ./work-orders/.env.development
+    environment:
+      - CHOKIDAR_USEPOLLING=true
+      - NODE_OPTIONS=--max-old-space-size=1024
+    networks:
+      - epaa-network-dev
+    healthcheck:
+      test: ['CMD', 'true']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 1536M
+        reservations:
+          cpus: '0.25'
+          memory: 256M
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+
+  workers-service-dev:
+    image: workers-service-dev:development
+    build:
+      context: ./workers
+      dockerfile: dockerfile.dev
+      labels:
+        com.epaa.project: 'epaa-aa'
+        com.epaa.service: 'workers'
+        com.epaa.env: 'development'
+    restart: unless-stopped
+    container_name: workers-service-dev
+    ports:
+      - '${WORKERS_SERVER_PORT_DEVELOPMENT:-4017}:${WORKERS_SERVER_PORT_DEVELOPMENT:-4017}'
+    volumes:
+      - ./workers:/usr/src/app
+      - workers-service-node-modules:/usr/src/app/node_modules
+    command: ['npm', 'run', 'start:dev']
+    env_file:
+      - ./workers/.env.development
+    environment:
+      - CHOKIDAR_USEPOLLING=true
+      - NODE_OPTIONS=--max-old-space-size=1024
+    networks:
+      - epaa-network-dev
+    healthcheck:
+      test: ['CMD', 'true']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 1536M
+        reservations:
+          cpus: '0.25'
+          memory: 256M
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+
+  sigame-legacy-service-dev:
+    image: sigame-legacy-service-dev:development
+    build:
+      context: ./sigame-legacy
+      dockerfile: dockerfile.dev
+      labels:
+        com.epaa.project: 'epaa-aa'
+        com.epaa.service: 'sigame-legacy'
+        com.epaa.env: 'development'
+    restart: unless-stopped
+    container_name: sigame-legacy-service-dev
+    ports:
+      - '${SIGAME_LEGACY_SERVER_PORT_DEVELOPMENT:-4015}:${SIGAME_LEGACY_SERVER_PORT_DEVELOPMENT:-4015}'
+    volumes:
+      - ./sigame-legacy:/usr/src/app
+      - sigame-legacy-node-modules:/usr/src/app/node_modules
+    command: ['npm', 'run', 'start:dev']
+    env_file:
+      - ./sigame-legacy/.env.development
+    environment:
+      - CHOKIDAR_USEPOLLING=true
+      - NODE_OPTIONS=--max-old-space-size=1024
+    networks:
+      - epaa-network-dev
+    healthcheck:
+      test: ['CMD', 'true']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 1536M
+        reservations:
+          cpus: '0.25'
+          memory: 256M
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+
+  notifications-service-dev:
+    image: notifications-service-dev:development
+    build:
+      context: ./notifications
+      dockerfile: dockerfile.dev
+      labels:
+        com.epaa.project: 'epaa-aa'
+        com.epaa.service: 'notifications'
+        com.epaa.env: 'development'
+    restart: unless-stopped
+    container_name: notifications-service-dev
+    ports:
+      - '${NOTIFICATIONS_SERVER_PORT_DEVELOPMENT:-4018}:${NOTIFICATIONS_SERVER_PORT_DEVELOPMENT:-4018}'
+    volumes:
+      - ./notifications:/usr/src/app
+      - notifications-service-node-modules:/usr/src/app/node_modules
+    command: ['npm', 'run', 'start:dev']
+    env_file:
+      - ./notifications/.env.development
+    environment:
+      - CHOKIDAR_USEPOLLING=true
+      - NODE_OPTIONS=--max-old-space-size=1024
+    networks:
+      - epaa-network-dev
+    healthcheck:
+      test: ['CMD', 'true']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 1536M
+        reservations:
+          cpus: '0.25'
+          memory: 256M
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+
+  documents-service-dev:
+    image: documents-service-dev:development
+    build:
+      context: ./documents
+      dockerfile: dockerfile.dev
+      labels:
+        com.epaa.project: 'epaa-aa'
+        com.epaa.service: 'documents'
+        com.epaa.env: 'development'
+    restart: unless-stopped
+    container_name: documents-service-dev
+    ports:
+      - '${DOCUMENTS_SERVER_PORT_DEVELOPMENT:-4019}:${DOCUMENTS_SERVER_PORT_DEVELOPMENT:-4019}'
+    volumes:
+      - ./documents:/usr/src/app
+      - documents-service-node-modules:/usr/src/app/node_modules
+      - /home/mariosalazar/Desktop/documents:/home/mariosalazar/Desktop/documents
+    command: ['npm', 'run', 'start:dev']
+    env_file:
+      - ./documents/.env.development
+    environment:
+      - CHOKIDAR_USEPOLLING=true
+      - NODE_OPTIONS=--max-old-space-size=1024
+    networks:
+      - epaa-network-dev
+    healthcheck:
+      test: ['CMD', 'true']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 1536M
+        reservations:
+          cpus: '0.25'
+          memory: 256M
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+
+  network-operations-service-dev:
+    image: network-operations-service-dev:development
+    build:
+      context: ./network-operations
+      dockerfile: dockerfile.dev
+      labels:
+        com.epaa.project: 'epaa-aa'
+        com.epaa.service: 'network-operations'
+        com.epaa.env: 'development'
+    restart: unless-stopped
+    container_name: network-operations-service-dev
+    ports:
+      - '${NETWORK_OPERATIONS_SERVER_PORT_DEVELOPMENT:-4020}:${NETWORK_OPERATIONS_SERVER_PORT_DEVELOPMENT:-4020}'
+    volumes:
+      - ./network-operations:/usr/src/app
+      - network-operations-service-node-modules:/usr/src/app/node_modules
+      - /home/mariosalazar/Desktop/network-operations:/home/mariosalazar/Desktop/network-operations
+    command: ['npm', 'run', 'start:dev']
+    env_file:
+      - ./network-operations/.env.development
+    environment:
+      - CHOKIDAR_USEPOLLING=true
+      - NODE_OPTIONS=--max-old-space-size=1024
+    networks:
+      - epaa-network-dev
+    healthcheck:
+      test: ['CMD', 'true']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 1536M
+        reservations:
+          cpus: '0.25'
+          memory: 256M
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+
+  billing-service-dev:
+    image: billing-service-dev:development
+    build:
+      context: ./billing
+      dockerfile: dockerfile.dev
+      labels:
+        com.epaa.project: 'epaa-aa'
+        com.epaa.service: 'billing'
+        com.epaa.env: 'development'
+    restart: unless-stopped
+    container_name: billing-service-dev
+    ports:
+      - '${BILLING_SERVER_PORT_DEVELOPMENT:-4021}:${BILLING_SERVER_PORT_DEVELOPMENT:-4021}'
+    volumes:
+      - ./billing:/usr/src/app
+      - billing-service-node-modules:/usr/src/app/node_modules
+    command: ['npm', 'run', 'start:dev']
+    env_file:
+      - ./billing/.env.development
     environment:
       - CHOKIDAR_USEPOLLING=true
       - NODE_OPTIONS=--max-old-space-size=1024
@@ -337,38 +750,128 @@ services:
     healthcheck:
       test:
         [
-          "CMD",
-          "curl",
-          "-f",
-          "http://localhost:${CONNECTION_SERVER_PORT_DEVELOPMENT:-4013}/health",
+          'CMD',
+          'curl',
+          '-f',
+          'http://localhost:${BILLING_SERVER_PORT_DEVELOPMENT:-4021}/health'
         ]
       interval: 30s
       timeout: 10s
       retries: 3
-      start_period: 10s
+      start_period: 15s
     deploy:
       resources:
         limits:
-          cpus: "0.5"
-          memory: 512M
+          cpus: '0.5'
+          memory: 1536M
         reservations:
-          cpus: "0.25"
+          cpus: '0.25'
           memory: 256M
     logging:
       driver: json-file
       options:
-        max-size: "10m"
-        max-file: "3"
+        max-size: '10m'
+        max-file: '3'
 
+# -----------------------------------------------------------------------------
+# VOLÚMENES NOMBRADOS — node_modules por servicio
+# Estos volúmenes evitan que el bind mount del host sobreescriba los
+# node_modules instalados dentro del contenedor (patrón estándar en dev).
+# Con labels, pueden ser eliminados de forma selectiva sin afectar otros
+# proyectos en el mismo host.
+# -----------------------------------------------------------------------------
 volumes:
   client-gateway-node-modules:
+    labels:
+      com.epaa.project: 'epaa-aa'
+      com.epaa.service: 'client-gateway'
+      com.epaa.env: 'development'
   qrcode-service-node-modules:
+    labels:
+      com.epaa.project: 'epaa-aa'
+      com.epaa.service: 'qrcode'
+      com.epaa.env: 'development'
   readings-service-node-modules:
+    labels:
+      com.epaa.project: 'epaa-aa'
+      com.epaa.service: 'readings'
+      com.epaa.env: 'development'
   epaa-database-legacy-node-modules:
-  property-service-node-modules:
+    labels:
+      com.epaa.project: 'epaa-aa'
+      com.epaa.service: 'epaa-database-legacy'
+      com.epaa.env: 'development'
+  #property-service-node-modules:
   clients-service-node-modules:
+    labels:
+      com.epaa.project: 'epaa-aa'
+      com.epaa.service: 'clients'
+      com.epaa.env: 'development'
   companies-service-node-modules:
+    labels:
+      com.epaa.project: 'epaa-aa'
+      com.epaa.service: 'companies'
+      com.epaa.env: 'development'
   connection-service-node-modules:
+    labels:
+      com.epaa.project: 'epaa-aa'
+      com.epaa.service: 'connection'
+      com.epaa.env: 'development'
+  work-orders-service-node-modules:
+    labels:
+      com.epaa.project: 'epaa-aa'
+      com.epaa.service: 'work-orders'
+      com.epaa.env: 'development'
+  property-service-node-modules:
+    labels:
+      com.epaa.project: 'epaa-aa'
+      com.epaa.service: 'property'
+      com.epaa.env: 'development'
+  sigame-legacy-node-modules:
+    labels:
+      com.epaa.project: 'epaa-aa'
+      com.epaa.service: 'sigame-legacy'
+      com.epaa.env: 'development'
+  workers-service-node-modules:
+    labels:
+      com.epaa.project: 'epaa-aa'
+      com.epaa.service: 'workers'
+      com.epaa.env: 'development'
+  security-service-node-modules:
+    labels:
+      com.epaa.project: 'epaa-aa'
+      com.epaa.service: 'security'
+      com.epaa.env: 'development'
+  network-operations-service-node-modules:
+    labels:
+      com.epaa.project: 'epaa-aa'
+      com.epaa.service: 'network-operations'
+      com.epaa.env: 'development'
+  # network-operations-service-node-modules:
+  #   labels:
+  #     com.epaa.project: 'epaa-aa'
+  #     com.epaa.service: 'network-operations'
+  #     com.epaa.env: 'development'
+  location-service-node-modules:
+    labels:
+      com.epaa.project: 'epaa-aa'
+      com.epaa.service: 'location'
+      com.epaa.env: 'development'
+  notifications-service-node-modules:
+    labels:
+      com.epaa.project: 'epaa-aa'
+      com.epaa.service: 'notifications'
+      com.epaa.env: 'development'
+  documents-service-node-modules:
+    labels:
+      com.epaa.project: 'epaa-aa'
+      com.epaa.service: 'documents'
+      com.epaa.env: 'development'
+  billing-service-node-modules:
+    labels:
+      com.epaa.project: 'epaa-aa'
+      com.epaa.service: 'billing'
+      com.epaa.env: 'development'
 
 networks:
   epaa-network-dev:

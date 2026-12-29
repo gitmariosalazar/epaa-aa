@@ -27,3 +27,31 @@
 	path = connection
 	url = https://github.com/gitmariosalazar/connection-epaa.git
 	branch = develop
+[submodule "work-orders"]
+	path = work-orders
+	url = https://github.com/gitmariosalazar/work-orders.git
+[submodule "sigame-legacy"]
+	path = sigame-legacy
+	url = https://github.com/gitmariosalazar/sigame-legacy.git
+[submodule "workers"]
+	path = workers
+	url = https://github.com/gitmariosalazar/work-orders-3000.git
+[submodule "location"]
+	path = location
+	url = https://github.com/gitmariosalazar/location.git
+[submodule "notifications"]
+	path = notifications
+	url = https://github.com/gitmariosalazar/notifications.git
+	branch = develop
+[submodule "documents"]
+	path = documents
+	url = https://github.com/gitmariosalazar/documents-epaa.git
+	branch = develop
+[submodule "network-operations"]
+	path = network-operations
+	url = https://github.com/gitmariosalazar/network-operations.git
+	branch = develop
+[submodule "billing"]
+	path = billing
+	url = https://github.com/gitmariosalazar/billing.git
+	branch = develop
